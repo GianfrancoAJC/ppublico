@@ -122,13 +122,35 @@ def _categoria(cat_id, nombre, _conteo_menu, fecha, ts):
     return nombre, total, filas, fallidas
 
 
-def _ean_de(url):
+def _ruta_categoria(html):
+    """Ruta de categorías de la ficha (JSON-LD BreadcrumbList), p. ej. /Desayunos/Leches/Leches Evaporadas/."""
+    for bloque in re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', html, re.S):
+        try:
+            d = json.loads(bloque)
+        except ValueError:
+            continue
+        for x in d if isinstance(d, list) else [d]:
+            if isinstance(x, dict) and x.get("@type") == "BreadcrumbList":
+                nombres = [e.get("name") for e in x.get("itemListElement") or []
+                           if e.get("name") and "/articulo/" not in str(e.get("item") or "")]
+                if nombres:
+                    return "/" + "/".join(nombres) + "/"
+    return None
+
+
+def _ficha(url):
+    """Lee la ficha una vez: devuelve (ean, ruta de categoría) o None si no se pudo leer."""
     r = get(url)
     if r is None:
         return None
     m = re.search(r'"okayToShopBarcodes":\s*\[([^\]]*)\]', r.text)
     eans = re.findall(r'"(\d{8,14})"', m.group(1)) if m else []
-    return eans[0] if eans else ""  # "" = ficha leída pero sin EAN
+    return (eans[0] if eans else "", _ruta_categoria(r.text) or "")  # "" = leída, sin dato
+
+
+ESQUEMA_MAPA = pa.schema([("sku_id", pa.string()), ("product_id", pa.string()),
+                          ("ean", pa.string()), ("categoria", pa.string()),
+                          ("fecha_alta", pa.string())])
 
 
 def leer_mapa(ruta):
@@ -141,9 +163,7 @@ def leer_mapa(ruta):
 
 def guardar_mapa(mapa, ruta):
     filas = sorted(mapa.values(), key=lambda x: x["sku_id"])
-    esquema = pa.schema([("sku_id", pa.string()), ("product_id", pa.string()),
-                         ("ean", pa.string()), ("fecha_alta", pa.string())])
-    pq.write_table(pa.Table.from_pylist(filas, schema=esquema), ruta, compression="zstd")
+    pq.write_table(pa.Table.from_pylist(filas, schema=ESQUEMA_MAPA), ruta, compression="zstd")
 
 
 def recolectar(mapa_ean=None, max_ean=3000, max_categorias=None, hilos=4, log=print):
@@ -159,20 +179,32 @@ def recolectar(mapa_ean=None, max_ean=3000, max_categorias=None, hilos=4, log=pr
             for k, v in f.items():
                 filas.setdefault(k, v)
 
-    # --- EAN: completar con el mapa y consultar fichas nuevas -------------------
+    # --- Ficha (EAN y ruta de categoría): completar con el mapa y leer las que faltan
+    # Primero los productos nunca leídos; después los mapeados antes de que se
+    # guardara la ruta de categoría (categoria = None), para completarlos.
     mapa = mapa_ean if mapa_ean is not None else {}
     nuevos = [f for k, f in filas.items() if k not in mapa]
     nuevos.sort(key=lambda f: f["categoria"].split("|")[0] in SIN_EAN_PRIMERO)
-    nuevos = nuevos[:max_ean]
-    if nuevos:
+    sin_ruta = [f for k, f in filas.items() if k in mapa and mapa[k].get("categoria") is None]
+    leer = (nuevos + sin_ruta)[:max_ean]
+    if leer:
         with ThreadPoolExecutor(hilos) as ex:
-            for f, ean in zip(nuevos, ex.map(lambda f: _ean_de(f["url"]), nuevos)):
-                if ean is not None:
+            for f, res in zip(leer, ex.map(lambda f: _ficha(f["url"]), leer)):
+                if res is not None:
+                    previo = mapa.get(f["sku_id"]) or {}
                     mapa[f["sku_id"]] = {"sku_id": f["sku_id"], "product_id": f["product_id"],
-                                         "ean": ean, "fecha_alta": fecha}
+                                         "ean": res[0] or previo.get("ean") or "",
+                                         "categoria": res[1],
+                                         "fecha_alta": previo.get("fecha_alta") or fecha}
     for k, f in filas.items():
-        f["ean"] = (mapa.get(k) or {}).get("ean") or None
+        m = mapa.get(k) or {}
+        f["ean"] = m.get("ean") or None
+        if m.get("categoria"):  # ruta con nombres; si no, queda "Categoría|código"
+            f["categoria"] = m["categoria"]
     pend = sum(1 for k in filas if k not in mapa)
-    log(f"tottus: {len(filas)} SKUs | EAN consultados hoy: {len(nuevos)} | "
-        f"con EAN: {sum(1 for f in filas.values() if f['ean'])} | pendientes: {pend}")
+    pend_ruta = sum(1 for k in filas if k in mapa and mapa[k].get("categoria") is None)
+    log(f"tottus: {len(filas)} SKUs | fichas leídas hoy: {len(leer)} | "
+        f"con EAN: {sum(1 for f in filas.values() if f['ean'])} | "
+        f"con ruta de categoría: {sum(1 for f in filas.values() if f['categoria'].startswith('/'))} | "
+        f"pendientes: {pend} sin leer, {pend_ruta} sin ruta")
     return list(filas.values()), mapa

@@ -38,5 +38,7 @@ precios con tarjeta), `etiquetas` (JSON con campañas: Black Friday, Navidad…)
 
 Notas por tienda:
 - **Plaza Vea y Oechsle**: solo productos vendidos por la propia tienda (sin marketplace) y con stock.
-- **Tottus**: el EAN se obtiene de la ficha de cada producto una sola vez y se guarda en un mapa;
-  los productos nuevos se completan de a 3000 por día.
+- **Tottus**: el EAN y la ruta de categoría (`/Desayunos/Leches/Leches Evaporadas/`) se obtienen
+  de la ficha de cada producto una sola vez y se guardan en un mapa; los productos nuevos se
+  completan de a 3000 por día. Mientras un producto no tenga ficha leída, `categoria` queda como
+  `Categoría principal|código interno`.
