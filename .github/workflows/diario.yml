@@ -4,6 +4,15 @@ on:
   schedule:
     - cron: "0 11 * * *"   # 06:00 hora de Lima
   workflow_dispatch:
+    inputs:
+      tiendas:
+        description: "Tiendas a recolectar, separadas por comas"
+        default: "metro,wong,plazavea,oechsle,tottus"
+        type: string
+      max_ean:
+        description: "Tottus: cuántas fichas nuevas consultar para obtener el EAN"
+        default: 3000
+        type: number
 
 concurrency:
   group: datos-privados
@@ -13,13 +22,33 @@ permissions:
   contents: read
 
 jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    outputs:
+      tiendas: ${{ steps.lista.outputs.tiendas }}
+    steps:
+      - id: lista
+        env:
+          ENTRADA: ${{ inputs.tiendas || 'metro,wong,plazavea,oechsle,tottus' }}
+        run: |
+          set -e
+          json=$(python3 -c "import json,os,sys
+          validas = ['metro','wong','plazavea','oechsle','tottus']
+          pedidas = [t.strip().lower() for t in os.environ['ENTRADA'].split(',') if t.strip()]
+          malas = [t for t in pedidas if t not in validas]
+          if malas or not pedidas: sys.exit('Tiendas no válidas: ' + ', '.join(malas))
+          print(json.dumps(sorted(set(pedidas), key=validas.index)))")
+          echo "tiendas=$json" >> "$GITHUB_OUTPUT"
+          echo "Tiendas: $json"
+
   recolectar:
+    needs: preparar
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        tienda: [metro, wong, plazavea, oechsle, tottus]
+        tienda: ${{ fromJSON(needs.preparar.outputs.tiendas) }}
     env:
       DATA_REPO: ${{ secrets.DATA_REPO }}
       GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
@@ -43,7 +72,7 @@ jobs:
         run: |
           set +e
           python -m recolector --tienda ${{ matrix.tienda }} --salida out \
-            --mapa-ean out/tottus_ean.parquet
+            --mapa-ean out/tottus_ean.parquet --max-ean ${{ inputs.max_ean || 3000 }}
           echo "codigo=$?" >> "$GITHUB_OUTPUT"
 
       - name: Subir al repositorio privado
