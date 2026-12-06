@@ -71,10 +71,21 @@ def filas_producto(tienda, base, p, solo_tienda, fecha, ts):
     return filas
 
 
-def _hoja(tienda, host, ruta, solo_tienda, fecha, ts):
-    q = "fq=C:/" + "/".join(map(str, ruta)) + "/"
-    if solo_tienda:
-        q += "&fq=sellerId:1"
+def _total(host, q):
+    r = get(API.format(h=host, q=q, a=0, b=0))
+    return int((r.headers.get("resources") or "0/0").split("/")[-1]) if r else None
+
+
+def _rangos(host, q, lo=0.0, hi=1_000_000.0):
+    """Parte una consulta por rangos de precio hasta que cada tramo quepa en el tope."""
+    total = _total(host, f"{q}&fq=P:[{lo:.2f} TO {hi:.2f}]")
+    if total is None or total <= TOPE_VTEX or hi - lo < 0.1:
+        return [(lo, hi)]
+    medio = round((lo + hi) / 2, 2)
+    return _rangos(host, q, lo, medio) + _rangos(host, q, medio, hi)
+
+
+def _paginar(tienda, host, q, solo_tienda, fecha, ts):
     base, filas, a = f"https://{host}", [], 0
     while a < TOPE_VTEX:
         r = get(API.format(h=host, q=q, a=a, b=a + POR_PAGINA - 1))
@@ -88,6 +99,23 @@ def _hoja(tienda, host, ruta, solo_tienda, fecha, ts):
         if a >= total or not datos:
             return filas, None
     return filas, "tope2500"
+
+
+def _hoja(tienda, host, ruta, solo_tienda, fecha, ts):
+    q = "fq=C:/" + "/".join(map(str, ruta)) + "/"
+    if solo_tienda:
+        q += "&fq=sellerId:1"
+    filas, err = _paginar(tienda, host, q, solo_tienda, fecha, ts)
+    if err != "tope2500":
+        return filas, err
+    # Categoría con más de 2500 productos: recorrerla por tramos de precio
+    # (los bordes se repiten entre tramos; los duplicados se quitan al final).
+    filas, peor = [], None
+    for lo, hi in _rangos(host, q):
+        f, e = _paginar(tienda, host, f"{q}&fq=P:[{lo:.2f} TO {hi:.2f}]", solo_tienda, fecha, ts)
+        filas += f
+        peor = peor or e
+    return filas, peor
 
 
 def recolectar(tienda, host, solo_tienda=False, max_hojas=None, hilos=4, log=print):
