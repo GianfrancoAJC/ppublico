@@ -1,8 +1,15 @@
 name: Recolección diaria
 
 on:
+  # GitHub no garantiza la hora de los programados: en diciembre de 2026 el de las 06:00
+  # se ejecutaba con 11 a 17 horas de retraso. Por eso hay varios intentos al día, fuera
+  # de la hora en punto (la más congestionada); cada tienda se recolecta una sola vez por
+  # día: el primer intento que corre la recolecta y los siguientes la saltan.
   schedule:
-    - cron: "0 11 * * *"   # 06:00 hora de Lima
+    - cron: "47 10 * * *"   # 05:47 hora de Lima
+    - cron: "47 14 * * *"   # 09:47
+    - cron: "47 18 * * *"   # 13:47
+    - cron: "47 22 * * *"   # 17:47
   workflow_dispatch:
     inputs:
       tiendas:
@@ -30,19 +37,34 @@ jobs:
       - id: lista
         env:
           ENTRADA: ${{ inputs.tiendas || 'metro,wong,plazavea,oechsle,tottus,makro,coolbox,falabella,tambo' }}
+          EVENTO: ${{ github.event_name }}
+          DATA_REPO: ${{ secrets.DATA_REPO }}
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
         run: |
           set -e
+          # En los programados, saltar las tiendas que ya tienen el archivo de hoy (fecha de
+          # Lima). Las corridas manuales siempre recolectan y reemplazan el archivo del día.
+          HECHAS=""
+          if [ "$EVENTO" = schedule ]; then
+            hoy=$(date -u -d '-5 hours' +%F)
+            HECHAS=$(gh release view diario -R "$DATA_REPO" --json assets -q '.assets[].name' 2>/dev/null \
+                     | sed -n "s/^${hoy}_\([a-z]*\)\.parquet$/\1/p" | paste -sd, - || true)
+            echo "Fecha de Lima: $hoy | ya recolectadas hoy: ${HECHAS:-ninguna}"
+          fi
+          export HECHAS
           json=$(python3 -c "import json,os,sys
           validas = ['metro','wong','plazavea','oechsle','tottus','makro','coolbox','falabella','tambo']  # ripley: bloqueada por Cloudflare desde la nube
           pedidas = [t.strip().lower() for t in os.environ['ENTRADA'].split(',') if t.strip()]
           malas = [t for t in pedidas if t not in validas]
           if malas or not pedidas: sys.exit('Tiendas no válidas: ' + ', '.join(malas))
-          print(json.dumps(sorted(set(pedidas), key=validas.index)))")
+          hechas = set(filter(None, os.environ['HECHAS'].split(',')))
+          print(json.dumps([t for t in sorted(set(pedidas), key=validas.index) if t not in hechas]))")
           echo "tiendas=$json" >> "$GITHUB_OUTPUT"
           echo "Tiendas: $json"
 
   recolectar:
     needs: preparar
+    if: needs.preparar.outputs.tiendas != '[]'   # todas ya recolectadas hoy
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:

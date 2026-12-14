@@ -1,8 +1,13 @@
 name: Consolidación semanal
 
 on:
+  # Varios intentos por el retraso de los programados (ver diario.yml). Repetir no hace
+  # daño: consolidar.py solo procesa los diarios de semanas cerradas que aún existan.
   schedule:
-    - cron: "0 17 * * 1"   # lunes 12:00 hora de Lima
+    - cron: "47 12 * * 1"   # lunes 07:47 hora de Lima
+    - cron: "47 16 * * 1"   # lunes 11:47
+    - cron: "47 20 * * 1"   # lunes 15:47
+    - cron: "47 0 * * 2"    # lunes 19:47 (martes 00:47 UTC)
   workflow_dispatch:
 
 concurrency:

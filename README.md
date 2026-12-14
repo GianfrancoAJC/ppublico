@@ -10,8 +10,8 @@ Este repositorio contiene solo el código. Los datos no se guardan aquí.
 
 | Workflow | Cuándo | Qué hace |
 |---|---|---|
-| `diario.yml` | todos los días, 06:00 (Lima) | Recolecta cada tienda en paralelo y sube un Parquet por tienda al almacenamiento de datos. Revisa también el vencimiento del token. |
-| `semanal.yml` | lunes, 12:00 (Lima) | Junta los archivos diarios de la semana anterior en uno por tienda. |
+| `diario.yml` | todos los días, intentos a las 05:47, 09:47, 13:47 y 17:47 (Lima) | Recolecta cada tienda en paralelo y sube un Parquet por tienda al almacenamiento de datos. Cada tienda se recolecta una vez por día: el primer intento que GitHub ejecuta la recolecta y los demás la saltan. Revisa también el vencimiento del token. |
+| `semanal.yml` | lunes, intentos a las 07:47, 11:47, 15:47 y 19:47 (Lima) | Junta los archivos diarios de la semana anterior en uno por tienda (repetirlo no hace daño). |
 
 Ambos pueden lanzarse a mano desde la pestaña **Actions → Run workflow**.
 
