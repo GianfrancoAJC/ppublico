@@ -2,7 +2,7 @@
 
 Recolecta diariamente los precios publicados en las tiendas online de supermercados
 y tiendas por departamento del Perú: Metro, Wong, Plaza Vea, Oechsle, Tottus, Makro,
-Coolbox, Falabella, Ripley y Tambo.
+Coolbox, Falabella y Tambo. Ripley tiene recolector, pero no corre en la nube (ver abajo).
 
 Este repositorio contiene solo el código. Los datos no se guardan aquí.
 
@@ -45,6 +45,9 @@ Notas por tienda:
   esas secciones es marketplace: cientos de miles de productos). Sin EAN ni stock; el modelo va
   en el nombre. Falabella trae precio CMR en `precio_tarjeta`; Ripley no publica el de su tarjeta
   en el listado.
+- **Ripley: fuera de la corrida diaria.** Su protección anti-bots (Cloudflare) bloquea las IPs de
+  GitHub Actions. El recolector (`--tienda ripley`) funciona desde una conexión normal; no se
+  intenta evadir el bloqueo.
 - **Tambo**: precio del canal delivery con el menú por defecto (sin dirección). Sin EAN, marca ni
   stock. `etiquetas` guarda todas las vitrinas del producto (p. ej. "Navidad").
 - **Tottus**: el EAN y la ruta de categoría (`/Desayunos/Leches/Leches Evaporadas/`) se obtienen
