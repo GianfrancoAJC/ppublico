@@ -7,7 +7,7 @@ on:
     inputs:
       tiendas:
         description: "Tiendas a recolectar, separadas por comas"
-        default: "metro,wong,plazavea,oechsle,tottus"
+        default: "metro,wong,plazavea,oechsle,tottus,makro,coolbox,falabella,ripley,tambo"
         type: string
       max_ean:
         description: "Tottus: cuántas fichas nuevas consultar para obtener el EAN"
@@ -29,11 +29,11 @@ jobs:
     steps:
       - id: lista
         env:
-          ENTRADA: ${{ inputs.tiendas || 'metro,wong,plazavea,oechsle,tottus' }}
+          ENTRADA: ${{ inputs.tiendas || 'metro,wong,plazavea,oechsle,tottus,makro,coolbox,falabella,ripley,tambo' }}
         run: |
           set -e
           json=$(python3 -c "import json,os,sys
-          validas = ['metro','wong','plazavea','oechsle','tottus']
+          validas = ['metro','wong','plazavea','oechsle','tottus','makro','coolbox','falabella','ripley','tambo']
           pedidas = [t.strip().lower() for t in os.environ['ENTRADA'].split(',') if t.strip()]
           malas = [t for t in pedidas if t not in validas]
           if malas or not pedidas: sys.exit('Tiendas no válidas: ' + ', '.join(malas))

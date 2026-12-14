@@ -1,7 +1,8 @@
 # Recolector de precios
 
 Recolecta diariamente los precios publicados en las tiendas online de supermercados
-y tiendas por departamento del Perú (Metro, Wong, Plaza Vea, Oechsle y Tottus).
+y tiendas por departamento del Perú: Metro, Wong, Plaza Vea, Oechsle, Tottus, Makro,
+Coolbox, Falabella, Ripley y Tambo.
 
 Este repositorio contiene solo el código. Los datos no se guardan aquí.
 
@@ -38,6 +39,14 @@ precios con tarjeta), `etiquetas` (JSON con campañas: Black Friday, Navidad…)
 
 Notas por tienda:
 - **Plaza Vea y Oechsle**: solo productos vendidos por la propia tienda (sin marketplace) y con stock.
+- **Makro y Coolbox** (VTEX): catálogo completo, con y sin stock. En Coolbox ~2/3 de las filas
+  son de vendedores del marketplace (columna `vendedor`).
+- **Falabella y Ripley**: solo Tecnología y Electrohogar vendidos por la propia tienda (el resto de
+  esas secciones es marketplace: cientos de miles de productos). Sin EAN ni stock; el modelo va
+  en el nombre. Falabella trae precio CMR en `precio_tarjeta`; Ripley no publica el de su tarjeta
+  en el listado.
+- **Tambo**: precio del canal delivery con el menú por defecto (sin dirección). Sin EAN, marca ni
+  stock. `etiquetas` guarda todas las vitrinas del producto (p. ej. "Navidad").
 - **Tottus**: el EAN y la ruta de categoría (`/Desayunos/Leches/Leches Evaporadas/`) se obtienen
   de la ficha de cada producto una sola vez y se guardan en un mapa; los productos nuevos se
   completan de a 3000 por día. Mientras un producto no tenga ficha leída, `categoria` queda como

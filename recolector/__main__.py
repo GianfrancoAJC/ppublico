@@ -4,6 +4,7 @@ Uso:
   python -m recolector --tienda wong --salida out
   python -m recolector --tienda tottus --salida out --mapa-ean out/tottus_ean.parquet
   python -m recolector --tienda metro --salida out --prueba   # corrida corta
+  python -m recolector --tienda ripley --salida out           # falabella, ripley, tambo: igual
 
 Por diseño, en pantalla solo se imprimen conteos y estados, nunca precios ni productos:
 los logs de GitHub Actions del repositorio público son visibles para cualquiera.
@@ -13,7 +14,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import tottus, vtex
+from . import falabella, ripley, tambo, tottus, vtex
 from .comun import escribir_parquet, fecha_lima
 
 VTEX = {  # tienda: (host, solo lo que vende la propia tienda)
@@ -21,9 +22,13 @@ VTEX = {  # tienda: (host, solo lo que vende la propia tienda)
     "wong": ("www.wong.pe", False),
     "plazavea": ("www.plazavea.com.pe", True),  # sin marketplace
     "oechsle": ("www.oechsle.pe", True),        # sin marketplace
+    "makro": ("www.makro.plazavea.com.pe", False),  # mayorista (InRetail)
+    "coolbox": ("www.coolbox.pe", False),       # tecnología; marketplace pequeño, se guarda todo
 }
-TIENDAS = list(VTEX) + ["tottus"]
-MINIMOS = {"metro": 15000, "wong": 20000, "plazavea": 5000, "oechsle": 2000, "tottus": 10000}
+OTRAS = {"falabella": falabella, "ripley": ripley, "tambo": tambo}  # recolectar(max_categorias, log)
+TIENDAS = list(VTEX) + ["tottus"] + list(OTRAS)
+MINIMOS = {"metro": 15000, "wong": 20000, "plazavea": 5000, "oechsle": 2000, "tottus": 10000,
+           "makro": 6000, "coolbox": 6000, "falabella": 1200, "ripley": 1000, "tambo": 700}
 
 
 def main():
@@ -42,6 +47,8 @@ def main():
     if args.tienda in VTEX:
         host, solo = VTEX[args.tienda]
         filas, _ = vtex.recolectar(args.tienda, host, solo, max_hojas=15 if args.prueba else None, log=log)
+    elif args.tienda in OTRAS:
+        filas = OTRAS[args.tienda].recolectar(max_categorias=4 if args.prueba else None, log=log)
     else:
         mapa = tottus.leer_mapa(args.mapa_ean) if args.mapa_ean else {}
         filas, mapa = tottus.recolectar(mapa, max_ean=40 if args.prueba else args.max_ean,
