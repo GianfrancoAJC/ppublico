@@ -57,6 +57,11 @@ def main():
             tottus.guardar_mapa(mapa, args.mapa_ean)
 
     ruta = Path(args.salida) / f"{fecha_lima()}_{args.tienda}.parquet"
+    if not filas:
+        # Sin archivo: no se sube nada y el siguiente intento programado del día la reintenta
+        # (un archivo vacío la marcaría como ya recolectada).
+        log(f"ERROR: {args.tienda} trajo 0 filas; no se guarda archivo. Posible bloqueo o cambio en la web.")
+        return 1
     n = escribir_parquet(filas, ruta)
     log(f"{args.tienda}: {n} filas guardadas en {ruta.name} ({ruta.stat().st_size/1e6:.1f} MB) "
         f"en {(time.time()-t0)/60:.1f} min")

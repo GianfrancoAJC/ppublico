@@ -100,7 +100,11 @@ jobs:
       - name: Subir al repositorio privado
         run: |
           chmod +x scripts/subir.sh
-          scripts/subir.sh diario out/*_${{ matrix.tienda }}.parquet
+          if ls out/*_${{ matrix.tienda }}.parquet >/dev/null 2>&1; then
+            scripts/subir.sh diario out/*_${{ matrix.tienda }}.parquet
+          else
+            echo "Sin archivo que subir: el siguiente intento del día la reintentará."
+          fi
           if [ "${{ matrix.tienda }}" = tottus ]; then
             scripts/subir.sh meta out/tottus_ean.parquet
           fi

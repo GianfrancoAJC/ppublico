@@ -8,6 +8,7 @@ dirección), que puede diferir del de la tienda física. No hay EAN ni marca.
 """
 import json
 import re
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from .comun import a_float, ahora_utc, fecha_lima, get, js
@@ -29,13 +30,24 @@ def _contexto(url):
         return None
 
 
-def categorias():
-    """(id, ruta) de todas las categorías: hojas antes que padres, temáticas al final."""
-    ld = _contexto(f"{BASE}/pedir")
-    try:
-        arbol = ld["root"]["website"]["categoryTree"]
-    except (TypeError, KeyError):
-        raise RuntimeError("no se pudo leer el árbol de categorías de Tambo")
+def categorias(intentos=4, pausa=30):
+    """(id, ruta) de todas las categorías: hojas antes que padres, temáticas al final.
+
+    El 15-12-2026 la web respondió una vez con el árbol vacío (falla pasajera de su lado):
+    se reintenta con pausas crecientes antes de rendirse."""
+    arbol = None
+    for i in range(intentos):
+        ld = _contexto(f"{BASE}/pedir")
+        try:
+            arbol = ld["root"]["website"]["categoryTree"]
+        except (TypeError, KeyError):
+            arbol = None
+        if arbol:
+            break
+        if i < intentos - 1:
+            time.sleep(pausa * (i + 1))
+    if not arbol:
+        raise RuntimeError("Tambo devolvió el árbol de categorías vacío o ilegible")
     out = []
 
     def recorrer(nodos, ruta):
